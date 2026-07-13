@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>측정지 | 공공데이터 시각화 스튜디오</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F5F2EA;
+    --paper-deep:#ECE7DA;
+    --ink:#22262B;
+    --ink-soft:#5B5F57;
+    --grid:#D9D4C5;
+    --line-blue:#2E5E8C;
+    --scatter-coral:#C8553D;
+    --sage:#6B8F71;
+    --amber:#E0972C;
+    --white:#FFFDF8;
+    --danger:#B23A2E;
+    --radius:2px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      var(--paper);
+    background-size:28px 28px, 28px 28px;
+    color:var(--ink);
+    font-family:'Noto Sans KR', sans-serif;
+    min-height:100vh;
+  }
+  .mono{font-family:'Space Mono', monospace;}
+  ::selection{background:var(--amber); color:var(--ink);}
+
+  /* ===== Header : ruler strip ===== */
+  header{
+    position:relative;
+    border-bottom:3px solid var(--ink);
+    background:var(--paper);
+    padding:22px 32px 14px;
+  }
+  .ruler-ticks{
+    display:flex;
+    gap:0;
+    height:10px;
+    margin-bottom:10px;
+    overflow:hidden;
+  }
+  .ruler-ticks span{
+    flex:1;
+    border-left:1px solid var(--ink-soft);
+    height:100%;
+  }
+  .ruler-ticks span:nth-child(5n+1){ border-left:1px solid var(--ink); height:100%; }
+  .ruler-ticks span:nth-child(1){ border-left:none; }
+
+  .brand{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px 24px;
+  }
+  .brand h1{
+    font-size:clamp(24px,3.2vw,34px);
+    font-weight:900;
+    margin:0;
+    letter-spacing:-0.5px;
+  }
+  .brand h1 .unit{
+    font-family:'Space Mono', monospace;
+    font-weight:400;
+    font-size:0.42em;
+    color:var(--ink-soft);
+    margin-left:10px;
+    letter-spacing:0.5px;
+  }
+  .brand .tagline{
+    font-family:'Space Mono', monospace;
+    font-size:12.5px;
+    color:var(--ink-soft);
+    max-width:420px;
+  }
+
+  main{
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:0;
+    align-items:start;
+  }
+  @media (max-width:880px){
+    main{grid-template-columns:1fr;}
+  }
+
+  /* ===== Sidebar ===== */
+  aside{
+    border-right:2px solid var(--ink);
+    padding:26px 22px;
+    position:sticky;
+    top:0;
+    min-height:calc(100vh - 96px);
+  }
+  @media (max-width:880px){
+    aside{position:static; border-right:none; border-bottom:2px solid var(--ink); min-height:auto;}
+  }
+  .eyebrow{
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin:0 0 8px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{content:"";width:14px;height:1px;background:var(--ink-soft);}
+
+  .dropzone{
+    border:2px dashed var(--ink-soft);
+    border-radius:var(--radius);
+    padding:22px 14px;
+    text-align:center;
+    cursor:pointer;
+    background:var(--white);
+    transition:border-color .15s ease, background .15s ease;
+    margin-bottom:22px;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--line-blue);
+    background:#EFF3F6;
+  }
+  .dropzone .big{font-size:28px; display:block; margin-bottom:6px;}
+  .dropzone p{margin:2px 0; font-size:13px; color:var(--ink-soft);}
+  .dropzone .filename{
+    font-family:'Space Mono', monospace;
+    font-size:12px;
+    color:var(--line-blue);
+    word-break:break-all;
+  }
+  input[type=file]{display:none;}
+
+  .field{margin-bottom:20px;}
+  .field label{
+    display:block;
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+    letter-spacing:0.5px;
+  }
+  select, .checklist{
+    width:100%;
+    background:var(--white);
+    border:1.5px solid var(--ink);
+    border-radius:var(--radius);
+    padding:8px 10px;
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:13.5px;
+    color:var(--ink);
+  }
+  select:disabled{opacity:0.4; cursor:not-allowed;}
+  .checklist{
+    max-height:150px;
+    overflow-y:auto;
+    padding:6px 4px;
+  }
+  .checklist label{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:13px;
+    color:var(--ink);
+    padding:5px 6px;
+    cursor:pointer;
+    border-radius:var(--radius);
+  }
+  .checklist label:hover{background:var(--paper-deep);}
+  .checklist input{accent-color:var(--line-blue);}
+  .hint{font-size:11.5px; color:var(--ink-soft); margin-top:4px; line-height:1.5;}
+
+  .status-line{
+    font-family:'Space Mono', monospace;
+    font-size:11.5px;
+    color:var(--ink-soft);
+    border-top:1px solid var(--grid);
+    padding-top:14px;
+    margin-top:6px;
+    line-height:1.7;
+  }
+  .status-line b{color:var(--ink); font-weight:700;}
+
+  /* ===== Main content ===== */
+  .content{padding:28px 32px 60px;}
+  .empty-state{
+    border:1.5px dashed var(--grid);
+    border-radius:var(--radius);
+    padding:70px 20px;
+    text-align:center;
+    color:var(--ink-soft);
+  }
+  .empty-state .glyph{font-size:40px; display:block; margin-bottom:14px;}
+  .empty-state h2{margin:0 0 8px; color:var(--ink); font-size:19px;}
+  .empty-state p{font-family:'Space Mono', monospace; font-size:12.5px; max-width:380px; margin:0 auto;}
+
+  .panel{
+    background:var(--white);
+    border:1.5px solid var(--ink);
+    border-radius:var(--radius);
+    margin-bottom:26px;
+    position:relative;
+  }
+  .panel-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 18px;
+    border-bottom:1.5px solid var(--ink);
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .panel-head h3{
+    margin:0;
+    font-size:15.5px;
+    font-weight:700;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .swatch{width:12px; height:12px; border-radius:50%; display:inline-block;}
+  .panel-head .tag{
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    background:var(--paper);
+    border:1px solid var(--grid);
+    padding:2px 8px;
+    border-radius:20px;
+  }
+  .chart-wrap{padding:18px; position:relative;}
+  .chart-wrap canvas{max-height:360px;}
+  .chart-empty-msg{
+    text-align:center;
+    color:var(--ink-soft);
+    font-family:'Space Mono', monospace;
+    font-size:12px;
+    padding:60px 0;
+  }
+
+  /* stats table */
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  thead th{
+    text-align:left;
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    padding:10px 14px;
+    border-bottom:1.5px solid var(--ink);
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:9px 14px;
+    border-bottom:1px solid var(--grid);
+    font-family:'Space Mono', monospace;
+    white-space:nowrap;
+  }
+  tbody td.name-cell{
+    font-family:'Noto Sans KR', sans-serif;
+    font-weight:500;
+  }
+  tbody tr:hover{background:var(--paper-deep);}
+  .table-scroll{overflow-x:auto;}
+  .table-scroll::-webkit-scrollbar{height:8px;}
+  .table-scroll::-webkit-scrollbar-thumb{background:var(--grid); border-radius:10px;}
+
+  footer{
+    padding:20px 32px 40px;
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    border-top:1px solid var(--grid);
+  }
+
+  button.link-btn{
+    background:none;
+    border:none;
+    font-family:'Space Mono', monospace;
+    font-size:11.5px;
+    color:var(--line-blue);
+    cursor:pointer;
+    text-decoration:underline;
+    padding:0;
+  }
+
+  .error-msg{
+    background:#FBEAE7;
+    border:1.5px solid var(--danger);
+    color:var(--danger);
+    padding:10px 14px;
+    border-radius:var(--radius);
+    font-family:'Space Mono', monospace;
+    font-size:12px;
+    margin-bottom:16px;
+  }
+
+  @media (prefers-reduced-motion:no-preference){
+    .panel{animation:rise .35s ease both;}
+  }
+  @keyframes rise{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  a:focus-visible, button:focus-visible, select:focus-visible, .dropzone:focus-visible, input:focus-visible{
+    outline:2px solid var(--amber);
+    outline-offset:2px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="ruler-ticks mono" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+  <div class="brand">
+    <h1>측정지<span class="unit">DATA PLOTTING WORKSHEET</span></h1>
+    <div class="tagline">CSV 공공데이터를 올리면 꺾은선 · 산점도 그래프와 요약 통계를 자동으로 그려드립니다.</div>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <p class="eyebrow">01 데이터 입력</p>
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="CSV 파일 업로드">
+      <span class="big">⌗</span>
+      <p>CSV 파일을 끌어다 놓거나 클릭하세요</p>
+      <p class="filename" id="filename">선택된 파일 없음</p>
+      <input type="file" id="fileInput" accept=".csv,text/csv">
+    </div>
+
+    <p class="eyebrow">02 축 설정 — 꺾은선</p>
+    <div class="field">
+      <label for="lineX">X축 (가로축)</label>
+      <select id="lineX" disabled><option>파일을 먼저 업로드하세요</option></select>
+    </div>
+    <div class="field">
+      <label for="lineY">Y축 (여러 개 선택 가능)</label>
+      <div class="checklist" id="lineYList"><span class="hint">— 없음 —</span></div>
+    </div>
+
+    <p class="eyebrow">03 축 설정 — 산점도</p>
+    <div class="field">
+      <label for="scatterX">X축</label>
+      <select id="scatterX" disabled><option>파일을 먼저 업로드하세요</option></select>
+    </div>
+    <div class="field">
+      <label for="scatterY">Y축</label>
+      <select id="scatterY" disabled><option>파일을 먼저 업로드하세요</option></select>
+    </div>
+    <div class="hint" id="rowHint">행이 많은 데이터는 산점도에서 처음 2,000개 행만 표시합니다.</div>
+
+    <div class="status-line" id="statusLine">
+      데이터 대기 중<br>
+      파일: <b>—</b><br>
+      행 × 열: <b>—</b>
+    </div>
+  </aside>
+
+  <div class="content">
+    <div id="errorBox"></div>
+
+    <div class="empty-state" id="emptyState">
+      <span class="glyph">📐</span>
+      <h2>왼쪽에서 CSV 파일을 업로드하면 시작됩니다</h2>
+      <p>첫 번째 행은 헤더(열 이름)로 인식합니다. 숫자로 이루어진 열은 그래프 축으로 자동 추천됩니다.</p>
+    </div>
+
+    <div id="results" style="display:none;">
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3><span class="swatch" style="background:var(--line-blue)"></span>꺾은선 그래프</h3>
+          <span class="tag mono" id="lineTag">—</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="lineChart" height="130"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3><span class="swatch" style="background:var(--scatter-coral)"></span>산점도 그래프</h3>
+          <span class="tag mono" id="scatterTag">—</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="scatterChart" height="130"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3><span class="swatch" style="background:var(--amber)"></span>요약 통계</h3>
+          <span class="tag mono">숫자형 열</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>열 이름</th><th>개수</th><th>결측</th><th>평균</th><th>표준편차</th><th>최솟값</th><th>중앙값</th><th>최댓값</th>
+              </tr>
+            </thead>
+            <tbody id="statsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3><span class="swatch" style="background:var(--sage)"></span>데이터 미리보기</h3>
+          <span class="tag mono" id="previewTag">상위 10행</span>
+        </div>
+        <div class="table-scroll">
+          <table id="previewTable"></table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  모든 계산은 브라우저 안에서만 이루어지며 파일은 서버로 전송되지 않습니다. · 단일 HTML 파일 도구
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- state ----------
+  let headers = [];
+  let rows = [];        // array of row objects {col: value}
+  let numericCols = []; // columns detected as numeric
+  let lineChart = null;
+  let scatterChart = null;
+
+  const els = {
+    dropzone: document.getElementById('dropzone'),
+    fileInput: document.getElementById('fileInput'),
+    filename: document.getElementById('filename'),
+    lineX: document.getElementById('lineX'),
+    lineYList: document.getElementById('lineYList'),
+    scatterX: document.getElementById('scatterX'),
+    scatterY: document.getElementById('scatterY'),
+    statusLine: document.getElementById('statusLine'),
+    emptyState: document.getElementById('emptyState'),
+    results: document.getElementById('results'),
+    errorBox: document.getElementById('errorBox'),
+    statsBody: document.getElementById('statsBody'),
+    previewTable: document.getElementById('previewTable'),
+    lineTag: document.getElementById('lineTag'),
+    scatterTag: document.getElementById('scatterTag'),
+  };
+
+  const COLORS = ['#2E5E8C','#C8553D','#6B8F71','#E0972C','#8A5FA6','#3A8F8C'];
+
+  // ---------- CSV parsing (handles quoted fields, commas, CRLF) ----------
+  function parseCSV(text){
+    text = text.replace(/^\uFEFF/, ''); // strip BOM
+    const rowsOut = [];
+    let field = '', row = [], inQuotes = false;
+    for(let i=0; i<text.length; i++){
+      const c = text[i], next = text[i+1];
+      if(inQuotes){
+        if(c === '"' && next === '"'){ field += '"'; i++; }
+        else if(c === '"'){ inQuotes = false; }
+        else { field += c; }
+      } else {
+        if(c === '"'){ inQuotes = true; }
+        else if(c === ','){ row.push(field); field=''; }
+        else if(c === '\r'){ /* skip */ }
+        else if(c === '\n'){ row.push(field); rowsOut.push(row); row=[]; field=''; }
+        else { field += c; }
+      }
+    }
+    if(field.length || row.length){ row.push(field); rowsOut.push(row); }
+    return rowsOut.filter(r => !(r.length===1 && r[0]===''));
+  }
+
+  function isNumeric(v){
+    if(v === null || v === undefined) return false;
+    const s = String(v).trim();
+    if(s === '') return false;
+    return !isNaN(Number(s));
+  }
+
+  function showError(msg){
+    els.errorBox.innerHTML = '<div class="error-msg">⚠ ' + msg + '</div>';
+  }
+  function clearError(){ els.errorBox.innerHTML = ''; }
+
+  // ---------- file handling ----------
+  function handleFile(file){
+    clearError();
+    if(!file){ return; }
+    const nameOk = /\.csv$/i.test(file.name) || file.type === 'text/csv';
+    if(!nameOk){
+      showError('CSV 파일(.csv)만 지원합니다.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function(e){
+      try{
+        processCSVText(e.target.result, file.name);
+      }catch(err){
+        console.error(err);
+        showError('파일을 분석하는 중 문제가 발생했습니다: ' + err.message);
+      }
+    };
+    reader.onerror = function(){ showError('파일을 읽을 수 없습니다.'); };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  function processCSVText(text, name){
+    const table = parseCSV(text);
+    if(table.length < 2){
+      showError('CSV에 데이터가 충분하지 않습니다 (헤더 + 최소 1개 행 필요).');
+      return;
+    }
+    headers = table[0].map(h => h.trim());
+    const dataRows = table.slice(1);
+
+    rows = dataRows.map(r => {
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = r[idx] !== undefined ? r[idx].trim() : ''; });
+      return obj;
+    });
+
+    // detect numeric columns (numeric in >=80% of non-empty samples)
+    numericCols = headers.filter(h => {
+      let numCount = 0, total = 0;
+      for(let i=0; i<rows.length; i++){
+        const v = rows[i][h];
+        if(v === '' || v === undefined) continue;
+        total++;
+        if(isNumeric(v)) numCount++;
+        if(total >= 200) break; // sample cap for speed
+      }
+      return total > 0 && (numCount/total) >= 0.8;
+    });
+
+    els.filename.textContent = name;
+    els.statusLine.innerHTML = '데이터 로드 완료<br>파일: <b>' + escapeHtml(name) + '</b><br>행 × 열: <b>' + rows.length + ' × ' + headers.length + '</b>';
+
+    populateSelectors();
+    els.emptyState.style.display = 'none';
+    els.results.style.display = 'block';
+
+    renderPreview();
+    renderStats();
+    // trigger charts once selectors have sensible defaults
+    updateLineChart();
+    updateScatterChart();
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // ---------- populate dropdowns ----------
+  function populateSelectors(){
+    // X axis candidates: all columns (line often plotted against index/date/category)
+    const allOptions = headers.map(h => '<option value="'+escapeHtml(h)+'">'+escapeHtml(h)+'</option>').join('');
+    const numOptions = numericCols.map(h => '<option value="'+escapeHtml(h)+'">'+escapeHtml(h)+'</option>').join('');
+
+    els.lineX.innerHTML = allOptions;
+    els.lineX.disabled = false;
+    // prefer a non-numeric first column (likely date/category) as default X
+    const preferredX = headers.find(h => !numericCols.includes(h)) || headers[0];
+    els.lineX.value = preferredX;
+
+    els.scatterX.innerHTML = numOptions || '<option value="">숫자형 열 없음</option>';
+    els.scatterY.innerHTML = numOptions || '<option value="">숫자형 열 없음</option>';
+    els.scatterX.disabled = numericCols.length === 0;
+    els.scatterY.disabled = numericCols.length === 0;
+    if(numericCols.length > 0) els.scatterX.value = numericCols[0];
+    if(numericCols.length > 1) els.scatterY.value = numericCols[1];
+    else if(numericCols.length > 0) els.scatterY.value = numericCols[0];
+
+    // line Y checklist: numeric columns as checkboxes, first 2 pre-checked
+    if(numericCols.length === 0){
+      els.lineYList.innerHTML = '<span class="hint">숫자형 열이 없습니다</span>';
+    } else {
+      els.lineYList.innerHTML = numericCols.map((h, idx) => (
+        '<label><input type="checkbox" class="lineYCheck" value="'+escapeHtml(h)+'" '+(idx < 2 ? 'checked' : '')+'> '+escapeHtml(h)+'</label>'
+      )).join('');
+    }
+
+    els.lineX.onchange = updateLineChart;
+    els.scatterX.onchange = updateScatterChart;
+    els.scatterY.onchange = updateScatterChart;
+    els.lineYList.querySelectorAll('.lineYCheck').forEach(cb => cb.addEventListener('change', updateLineChart));
+  }
+
+  // ---------- charts ----------
+  function updateLineChart(){
+    const xCol = els.lineX.value;
+    const checked = Array.from(els.lineYList.querySelectorAll('.lineYCheck:checked')).map(cb => cb.value);
+    const ctx = document.getElementById('lineChart').getContext('2d');
+
+    if(!xCol || checked.length === 0){
+      if(lineChart){ lineChart.destroy(); lineChart = null; }
+      els.lineTag.textContent = '선택된 계열 없음';
+      return;
+    }
+
+    const labels = rows.map(r => r[xCol]);
+    const datasets = checked.map((col, idx) => ({
+      label: col,
+      data: rows.map(r => {
+        const v = Number(r[col]);
+        return isNaN(v) ? null : v;
+      }),
+      borderColor: COLORS[idx % COLORS.length],
+      backgroundColor: COLORS[idx % COLORS.length],
+      borderWidth: 2,
+      pointRadius: rows.length > 150 ? 0 : 2,
+      tension: 0.15,
+      spanGaps: true,
+    }));
+
+    els.lineTag.textContent = xCol + ' 기준 · ' + checked.length + '개 계열 · ' + rows.length + '행';
+
+    if(lineChart) lineChart.destroy();
+    lineChart = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets },
+      options: baseOptions('꺾은선 그래프')
+    });
+  }
+
+  function updateScatterChart(){
+    const xCol = els.scatterX.value;
+    const yCol = els.scatterY.value;
+    const ctx = document.getElementById('scatterChart').getContext('2d');
+
+    if(!xCol || !yCol){
+      if(scatterChart){ scatterChart.destroy(); scatterChart = null; }
+      els.scatterTag.textContent = '선택된 축 없음';
+      return;
+    }
+
+    const CAP = 2000;
+    let points = [];
+    for(let i=0; i<rows.length && points.length < CAP; i++){
+      const xv = Number(rows[i][xCol]);
+      const yv = Number(rows[i][yCol]);
+      if(!isNaN(xv) && !isNaN(yv)) points.push({x:xv, y:yv});
+    }
+
+    els.scatterTag.textContent = xCol + ' vs ' + yCol + ' · ' + points.length + '개 점' + (rows.length > CAP ? ' (표본)' : '');
+
+    if(scatterChart) scatterChart.destroy();
+    scatterChart = new Chart(ctx, {
+      type: 'scatter',
+      data: {
+        datasets: [{
+          label: xCol + ' vs ' + yCol,
+          data: points,
+          backgroundColor: 'rgba(200,85,61,0.55)',
+          borderColor: '#C8553D',
+          pointRadius: 3,
+        }]
+      },
+      options: baseOptions('산점도', xCol, yCol)
+    });
+  }
+
+  function baseOptions(title, xLabel, yLabel){
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 300 },
+      plugins: {
+        legend: { position: 'top', labels: { font: { family: "'Noto Sans KR', sans-serif", size: 12 } } },
+        tooltip: { titleFont:{family:"'Space Mono', monospace"}, bodyFont:{family:"'Noto Sans KR', sans-serif"} }
+      },
+      scales: {
+        x: { title: { display: !!xLabel, text: xLabel || '', font:{family:"'Space Mono', monospace", size:11} }, grid:{ color:'#D9D4C5' }, ticks:{ font:{family:"'Space Mono', monospace", size:10}, maxRotation:45 } },
+        y: { title: { display: !!yLabel, text: yLabel || '', font:{family:"'Space Mono', monospace", size:11} }, grid:{ color:'#D9D4C5' }, ticks:{ font:{family:"'Space Mono', monospace", size:10} } }
+      }
+    };
+  }
+
+  // ---------- stats ----------
+  function computeStats(col){
+    const vals = [];
+    let missing = 0;
+    rows.forEach(r => {
+      const raw = r[col];
+      if(raw === '' || raw === undefined){ missing++; return; }
+      const v = Number(raw);
+      if(isNaN(v)){ missing++; return; }
+      vals.push(v);
+    });
+    if(vals.length === 0){
+      return { count:0, missing, mean:NaN, std:NaN, min:NaN, median:NaN, max:NaN };
+    }
+    const count = vals.length;
+    const mean = vals.reduce((a,b)=>a+b,0) / count;
+    const variance = vals.reduce((a,b)=>a + (b-mean)*(b-mean), 0) / count;
+    const std = Math.sqrt(variance);
+    const sorted = [...vals].sort((a,b)=>a-b);
+    const min = sorted[0], max = sorted[sorted.length-1];
+    const mid = Math.floor(sorted.length/2);
+    const median = sorted.length % 2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2;
+    return { count, missing, mean, std, min, median, max };
+  }
+
+  function fmt(n){
+    if(n === undefined || n === null || isNaN(n)) return '—';
+    if(Math.abs(n) >= 1000) return n.toLocaleString('ko-KR', {maximumFractionDigits:2});
+    return Math.round(n*1000)/1000;
+  }
+
+  function renderStats(){
+    if(numericCols.length === 0){
+      els.statsBody.innerHTML = '<tr><td colspan="8" class="hint" style="padding:16px;">숫자형 열이 감지되지 않았습니다.</td></tr>';
+      return;
+    }
+    els.statsBody.innerHTML = numericCols.map(col => {
+      const s = computeStats(col);
+      return '<tr><td class="name-cell">'+escapeHtml(col)+'</td><td>'+s.count+'</td><td>'+s.missing+'</td><td>'+fmt(s.mean)+'</td><td>'+fmt(s.std)+'</td><td>'+fmt(s.min)+'</td><td>'+fmt(s.median)+'</td><td>'+fmt(s.max)+'</td></tr>';
+    }).join('');
+  }
+
+  // ---------- preview ----------
+  function renderPreview(){
+    const N = Math.min(10, rows.length);
+    let html = '<thead><tr>' + headers.map(h => '<th>'+escapeHtml(h)+'</th>').join('') + '</tr></thead><tbody>';
+    for(let i=0; i<N; i++){
+      html += '<tr>' + headers.map(h => '<td>'+escapeHtml(rows[i][h] ?? '')+'</td>').join('') + '</tr>';
+    }
+    html += '</tbody>';
+    els.previewTable.innerHTML = html;
+  }
+
+  // ---------- events ----------
+  els.dropzone.addEventListener('click', () => els.fileInput.click());
+  els.dropzone.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); els.fileInput.click(); } });
+  els.fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+  ['dragenter','dragover'].forEach(evt => {
+    els.dropzone.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); els.dropzone.classList.add('drag'); });
+  });
+  ['dragleave','drop'].forEach(evt => {
+    els.dropzone.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); els.dropzone.classList.remove('drag'); });
+  });
+  els.dropzone.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(file) handleFile(file);
+  });
+
+})();
+</script>
+</body>
+</html>
